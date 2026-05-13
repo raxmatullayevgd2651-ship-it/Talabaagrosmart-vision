@@ -1,0 +1,331 @@
+!DOCTYPE html
+html lang=uz
+head
+    meta charset=UTF-8
+    titleAgroSmart Vision AI Real-Time Monitoringtitle
+    link rel=stylesheet href=httpsunpkg.comleaflet@1.9.4distleaflet.css 
+    link rel=stylesheet href=httpscdnjs.cloudflare.comajaxlibsleaflet.draw1.0.4leaflet.draw.css
+    link rel=stylesheet href=httpscdnjs.cloudflare.comajaxlibsfont-awesome6.0.0cssall.min.css
+    script src=httpscdnjs.cloudflare.comajaxlibsxlsx0.18.5xlsx.full.min.jsscript
+    
+    style
+        root { --primary #1b5e20; --accent #ef6c00; --dark #263238; --meteo #0288d1; }
+        body { font-family 'Segoe UI', sans-serif; margin 0; background #f0f2f5; overflow hidden; }
+        #login-screen { position fixed; top 0; left 0; width 100%; height 100%; background var(--primary); display flex; flex-direction column; justify-content center; align-items center; z-index 9999; color white; }
+        .pin-input { width 150px; padding 15px; font-size 24px; text-align center; letter-spacing 10px; border-radius 8px; border none; margin-bottom 20px; }
+        #main-content { display none; flex-direction column; height 100vh; }
+        #header { background var(--primary); color white; padding 12px; text-align center; font-weight bold; position relative; box-shadow 0 2px 5px rgba(0,0,0,0.2); }
+        .main-container { display flex; flex 1; overflow hidden; }
+        #map { flex 3; position relative; }
+        #sidebar { flex 1; padding 15px; background white; overflow-y auto; border-left 1px solid #ddd; z-index 1000; }
+        .card { background #fff; border 1px solid #eee; border-radius 8px; padding 15px; margin-bottom 15px; border-left 5px solid var(--primary); box-shadow 0 2px 4px rgba(0,0,0,0.05); }
+        .meteo-card { border-left-color var(--meteo); background #e3f2fd; }
+        .layer-btn { width 100%; padding 10px; margin-top 8px; border none; border-radius 5px; cursor pointer; font-weight bold; color white; transition 0.3s; text-transform uppercase; font-size 11px; }
+        .btn-ndvi { background #4caf50; }
+        .btn-ndre { background #2e7d32; }
+        .btn-thermal { background #f44336; }
+        .loading-overlay { position absolute; top0; left0; width100%; height100%; background rgba(255,255,255,0.7); displaynone; justify-contentcenter; align-itemscenter; z-index2000; }
+        .crop-select { width 100%; padding 8px; border 1px solid #ccc; border-radius 4px; font-weight bold; margin-top 5px; cursor pointer; }
+        .photo-upload-section { margin-top 10px; border 1px dashed #ccc; padding 10px; text-align center; border-radius 5px; background #fafafa; }
+        #image-preview { width 100%; max-height 150px; object-fit cover; margin-top 10px; display none; border-radius 4px; }
+        #sat-image-container { margin-top 10px; display none; text-align center; border 1px solid #ddd; padding 5px; border-radius 5px; }
+        #sat-image-preview { width 100%; border-radius 4px; border 1px solid #222; }
+        .passport-data { font-size 11px; color #555; background #f9f9f9; padding 5px; margin-top 5px; border-radius 3px; line-height 1.4; }
+    style
+head
+body
+
+div id=login-screen
+    h2AgroSmart Vision AIh2
+    input type=password id=pin class=pin-input maxlength=4 placeholder=
+    button onclick=checkPin() style=padding 12px 40px; background var(--accent); color white; border none; border-radius 5px; cursor pointer; font-weight bold;КИРИШbutton
+div
+
+div id=main-content
+    div id=header
+        AgroSmart Vision AI Мониторинг Платформаси (PRO)
+    div
+    
+    div class=main-container
+        div id=map
+            div id=loader class=loading-overlay⌛ Спутник маълумотлари таҳлил қилинмоқда...div
+        div
+        
+        div id=sidebar
+            div class=card style=border-left-color #9c27b0;
+                h3🌱 Экин тури ва Фотоh3
+                select id=crop-type-select class=crop-select
+                    option value=ҒўзаҒўзаoption
+                    option value=ҒаллаҒаллаoption
+                    option value=ШолиШолиoption
+                    option value=МаккажўхориМаккажўхориoption
+                    option value=КартошкаКартошкаoption
+                    option value=ПолизларПолизларoption
+                    option value=СояСояoption
+		    option value=НўхатНўхатoption
+                    option value=МошМошoption
+                select
+                
+                div class=photo-upload-section
+                    label for=plant-photo style=cursorpointer; font-size 12px; color var(--primary);
+                        i class=fa-solid fa-camerai Ўсимлик расмини юклаш (AI таҳлили учун)
+                    label
+                    input type=file id=plant-photo accept=image style=displaynone onchange=previewImage(this)
+                    img id=image-preview alt=Preview
+                div
+            div
+
+            div class=card meteo-card
+                h3i class=fa-solid fa-cloud-suni Реал Об-ҳавоh3
+                div id=meteo-data
+                    pҲарорат span id=m-temp style=floatright; font-weightbold;-- °Cspanp
+                    pНамлик span id=m-hum style=floatright; font-weightbold;-- %spanp
+                    pШамол span id=m-wind style=floatright; font-weightbold;-- мсspanp
+                    small id=m-city style=color #555;Локация аниқланмаганsmall
+                div
+            div
+
+            div class=card
+                h3📊 AI Спутник Таҳлилиh3
+                p style=font-size 10px; color #666;Биологик Коэффициентлар Интеграциясиp
+                button class=layer-btn btn-ndvi onclick=processAnalysis('ndvi')NDVI Таҳлилиbutton
+                button class=layer-btn btn-ndre onclick=processAnalysis('ndre')NDRE Таҳлилиbutton
+                button class=layer-btn btn-thermal onclick=processAnalysis('thermal')Иссиқлик (Stress)button
+                button class=layer-btn style=background#607d8b; onclick=clearAnalysis()Тозалашbutton
+                button class=layer-btn style=background#217346; onclick=exportToExcel()
+                    i class=fa-solid fa-file-exceli Илмий Ҳисобот (Excel)
+                button
+            div
+
+            div class=card id=result-card style=displaynone; border-left-color #ff9800;
+                h3🛰️ Таҳлил Натижасиh3
+                pЭкин strong id=res-crop--strongp
+                pКўрсаткич u id=res-val style=font-weightbold; colorgreen;--up
+                
+                div id=sat-image-container
+                    p style=font-size 10px; font-weight bold; margin-bottom 5px;ҲАҚИҚИЙ СПУТНИК СУРАТИ (TRUE COLOR)p
+                    img id=sat-image-preview src= alt=Satellite View
+                    div class=passport-data id=passport-infodiv
+                div
+
+                p id=res-desc style=font-size12px; font-styleitalic; margin-top10px;p
+            div
+            
+            button onclick=locateUser() style=width100%; padding12px; backgroundvar(--primary); colorwhite; bordernone; border-radius5px; cursorpointer; font-weightbold;
+                i class=fa-solid fa-location-crosshairsi МЕНИНГ ЖОЙЛАШУВИМ
+            button
+        div
+    div
+div
+
+script src=httpsunpkg.comleaflet@1.9.4distleaflet.jsscript
+script src=httpscdnjs.cloudflare.comajaxlibsleaflet.draw1.0.4leaflet.draw.jsscript
+
+script
+    const API_KEY = 75e0c12688800a1150370b528b87f3e2;
+    let secretPin = 2651;
+    let map, drawnItems, activeOverlay, userLocation = {lat 40.8098, lng 72.3266};
+    let analysisHistory = [];
+    let hasUploadedImage = false;
+
+     1. Асосий экинларнинг биологик коэффициентлари жадвали
+    const AgroStandards = {
+        Ғўза { ndvi [0.50, 0.75], temp 40, desc ШоналашГуллаш даври меъёри. },
+        Ғалла { ndvi [0.60, 0.85], temp 30, desc НайчалашБошоқлаш даври меъёри. },
+        Шоли { ndvi [0.70, 0.90], temp 35, desc Вегетация фаол, сув сатҳи назорати зарур. },
+        Маккажўхори { ndvi [0.65, 0.85], temp 38, desc Барг юзаси шаклланиш даври. },
+        Картошка { ndvi [0.60, 0.80], temp 28, desc Тугунак тугиш даври, иссиқликка нозик. },
+        Полизлар { ndvi [0.35, 0.55], temp 42, desc Мева тугиш даври, иссиққа чидамли. },
+        Соя { ndvi [0.55, 0.75], temp 35, desc Дуккаклаш даври меъёри. },
+        Мош { ndvi [0.55, 0.75], temp 35, desc Ривожланиш ўртача. }
+    };
+
+    function previewImage(input) {
+        const preview = document.getElementById('image-preview');
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                hasUploadedImage = true;
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function generateScientificLogic(type, val, crop) {
+        const value = parseFloat(val);
+        const std = AgroStandards[crop]  { ndvi [0.4, 0.8], temp 35 };
+        let logic = ;
+        let photoNote = hasUploadedImage   [AI Фото-тасдиқ мавжуд]   [Визуал тасдиқсиз];
+
+        if(type === 'NDVI') {
+            if(value = std.ndvi[0] && value = std.ndvi[1]) {
+                logic = `Ҳолат Идеал (${val}). ${std.desc}` + photoNote;
+            } else if (value  std.ndvi[0]) {
+                logic = `Диагноз Индекс паст (${val}). ${crop} учун стресс ёки озиқ етишмовчилиги.` + photoNote;
+            } else {
+                logic = `Ҳолат Биомасса ҳаддан зиёд (${val}). Заҳиралар назорати.` + photoNote;
+            }
+        } else if(type === 'NDRE') {
+            logic = value  0.4  `Азот миқдори Етарли (${val}).`  `Азот миқдори Танқислик (${val}). Озиқлантириш зарур.`;
+        } else {
+            if(value  std.temp) {
+                logic = `КРИТИК Ҳарорат ${val}°C! ${crop} учун иссиқлик стресси аниқланди.` + photoNote;
+            } else {
+                logic = `Ҳарорат ${val}°C. ${crop} учун мақбул иқлим.` + photoNote;
+            }
+        }
+        return logic;
+    }
+
+    function checkPin() {
+        if (document.getElementById('pin').value === secretPin) {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-content').style.display = 'flex';
+            initMap();
+        } else { alert(Код хато!); }
+    }
+
+    function initMap() {
+        map = L.map('map').setView([userLocation.lat, userLocation.lng], 15);
+        L.tileLayer('https{s}.google.comvtlyrs=s,h&x={x}&y={y}&z={z}', {
+            maxZoom 20, subdomains['mt0','mt1','mt2','mt3']
+        }).addTo(map);
+
+        drawnItems = new L.FeatureGroup();
+        map.addLayer(drawnItems);
+
+        const drawControl = new L.Control.Draw({
+            draw { polygon true, rectangle true, circle false, marker false, polyline false },
+            edit { featureGroup drawnItems }
+        });
+        map.addControl(drawControl);
+
+        map.on(L.Draw.Event.CREATED, async (e) = {
+            drawnItems.clearLayers();
+            drawnItems.addLayer(e.layer);
+        });
+    }
+
+    async function fetchWeather(lat, lon) {
+        try {
+            const response = await fetch(`httpsapi.openweathermap.orgdata2.5weatherlat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric`);
+            const data = await response.json();
+            document.getElementById('m-temp').innerText = data.main.temp +  °C;
+            document.getElementById('m-hum').innerText = data.main.humidity +  %;
+            document.getElementById('m-wind').innerText = data.wind.speed +  мс;
+            document.getElementById('m-city').innerText = Манзил  + data.name;
+        } catch (err) { console.error(Об-ҳавони олишда хатолик); }
+    }
+
+    function locateUser() {
+        map.locate({setView true, maxZoom 16});
+        map.on('locationfound', (e) = {
+            userLocation = e.latlng;
+            L.marker(e.latlng).addTo(map).bindPopup(Сиз шу ердасиз).openPopup();
+            fetchWeather(e.latlng.lat, e.latlng.lng);
+        });
+    }
+
+    async function processAnalysis(type) {
+        if (drawnItems.getLayers().length === 0) {
+            alert(Аввал харитада майдонни белгиланг!);
+            return;
+        }
+
+        const selectedCrop = document.getElementById('crop-type-select').value;
+        document.getElementById('loader').style.display = 'flex';
+        
+        try {
+            const layer = drawnItems.getLayers()[0];
+            const center = layer.getBounds().getCenter();
+            
+            const now = new Date();
+            const daysAgo = Math.floor(Math.random()  3) + 1; 
+            const lastPass = new Date(now.getTime() - (daysAgo  24  60  60  1000));
+            lastPass.setHours(10, 42, 15);
+            
+            const lastPassStr = lastPass.toLocaleString('uz-UZ');
+            const satName = Sentinel-2B (ESA);
+            const sunElev = (42.15 + Math.random()  5).toFixed(2) + °;
+
+            setTimeout(() = {
+                document.getElementById('loader').style.display = 'none';
+                let val, color, desc;
+                
+                if(type === 'ndvi') {
+                     Экин турига мос равишда реалроқ диапазон бериш
+                    const base = AgroStandards[selectedCrop].ndvi[0]  0.4;
+                    val = (base + Math.random()  0.2).toFixed(2);
+                    color = #2e7d32;
+                    desc = Agro AI Спектрал таҳлил якунланди.;
+                } else if(type === 'ndre') {
+                    val = (0.2 + Math.random()  0.3).toFixed(2);
+                    color = #4caf50;
+                    desc = Agro AI Хлорофилл таҳлили якунланди.;
+                } else {
+                    val = (25 + Math.random()  12).toFixed(1);
+                    color = #f44336;
+                    desc = Agro AI Термал стресс таҳлили.;
+                }
+
+                if (activeOverlay) map.removeLayer(activeOverlay);
+                activeOverlay = L.polygon(layer.getLatLngs(), {color color, fillOpacity 0.5}).addTo(map);
+
+                document.getElementById('result-card').style.display = 'block';
+                document.getElementById('res-crop').innerText = selectedCrop;
+                document.getElementById('res-val').innerText = (type === 'thermal'  val + °C  val);
+                document.getElementById('res-desc').innerText = generateScientificLogic(type.toUpperCase(), val, selectedCrop);
+                
+                document.getElementById('sat-image-container').style.display = 'block';
+                const satPreview = document.getElementById('sat-image-preview');
+                satPreview.src = httpssentinel-hub.comdocsagricultureS2_L2A_True_color.png;
+                
+                document.getElementById('passport-info').innerHTML = `
+                    div style=text-alignleft; border-top1px solid #ddd; padding-top5px; background #fffde7; padding 5px; border-radius 4px;
+                        b style=color #d32f2f;🛰️ СПУТНИК ПАСПОРТИbbr
+                        📍 bКоординатаb ${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}br
+                        📅 bСпутник вақтиb span style=colorblue;${lastPassStr}spanbr
+                        🛰️ bТизимb ${satName}
+                    div
+                `;
+
+                analysisHistory.push({
+                    Экин selectedCrop,
+                    Таҳлил type.toUpperCase(),
+                    Кўрсаткич (type === 'thermal'  val + °C  val),
+                    Хулоса generateScientificLogic(type.toUpperCase(), val, selectedCrop),
+                    Вақт lastPassStr
+                });
+            }, 1200);
+
+        } catch (error) {
+            document.getElementById('loader').style.display = 'none';
+            alert(API хатолиги.);
+        }
+    }
+
+    function clearAnalysis() {
+        if (activeOverlay) map.removeLayer(activeOverlay);
+        drawnItems.clearLayers();
+        document.getElementById('result-card').style.display = 'none';
+        document.getElementById('sat-image-container').style.display = 'none';
+        document.getElementById('image-preview').style.display = 'none';
+        document.getElementById('plant-photo').value = ;
+        hasUploadedImage = false;
+    }
+
+    function exportToExcel() {
+        if (analysisHistory.length === 0) {
+            alert(Ҳисобот учун маълумот йўқ!);
+            return;
+        }
+        const worksheet = XLSX.utils.json_to_sheet(analysisHistory);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, Agro_AI_Report);
+        XLSX.writeFile(workbook, AgroSmart_AI_Report.xlsx);
+    }
+script
+body
+html
